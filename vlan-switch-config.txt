@@ -1,0 +1,111 @@
+# Managed Switch Configuration — VLAN Setup
+
+Example configuration in Cisco-style CLI syntax (compatible with most managed switches
+that support the standard command set, including many consumer/prosumer switches like
+Ubiquiti, TP-Link Omada, and Cisco small business switches with minor syntax variations).
+
+---
+
+## 1. Create the VLANs
+
+```
+enable
+configure terminal
+
+vlan 10
+ name MANAGEMENT
+exit
+
+vlan 20
+ name STAFF
+exit
+
+vlan 30
+ name SERVERS
+exit
+
+vlan 40
+ name GUEST
+exit
+
+vlan 50
+ name IOT
+exit
+```
+
+---
+
+## 2. Configure the trunk port (connects to the firewall/router)
+
+The trunk port carries tagged traffic for all five VLANs to the router, which handles
+inter-VLAN routing and firewall enforcement.
+
+```
+interface GigabitEthernet0/1
+ description Uplink to firewall
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20,30,40,50
+ switchport trunk native vlan 10
+exit
+```
+
+---
+
+## 3. Configure access ports (connect end devices to a single VLAN)
+
+Example: port 2 is a wired connection for a home lab server (VLAN 30), port 3 is for a
+wired staff desktop (VLAN 20).
+
+```
+interface GigabitEthernet0/2
+ description Home lab server
+ switchport mode access
+ switchport access vlan 30
+exit
+
+interface GigabitEthernet0/3
+ description Staff desktop
+ switchport mode access
+ switchport access vlan 20
+exit
+```
+
+---
+
+## 4. Configure the access point uplink (carries multiple SSIDs)
+
+If the wireless access point supports multiple SSIDs mapped to different VLANs (most
+modern APs do), its uplink port is also a trunk port carrying the relevant VLANs — in
+this case Staff, Guest, and IoT, since Management and Servers are typically wired-only.
+
+```
+interface GigabitEthernet0/4
+ description Uplink to wireless AP
+ switchport mode trunk
+ switchport trunk allowed vlan 20,40,50
+exit
+```
+
+On the access point itself, each SSID (e.g. "Home-WiFi", "Guest-WiFi", "IoT-WiFi") is
+then mapped to VLAN 20, 40, or 50 respectively in the AP's own configuration.
+
+---
+
+## 5. Save the configuration
+
+```
+end
+write memory
+```
+
+---
+
+## Notes
+
+- Port numbering and exact command syntax vary by vendor — this file is a template to
+  adapt, not copy-paste-ready for every switch model.
+- `switchport trunk native vlan 10` sets untagged traffic on the trunk to fall into the
+  Management VLAN — this should match whatever VLAN the switch's own management
+  interface lives on.
+- In a real deployment, disable any unused switch ports and assign them to an isolated
+  "parking" VLAN with no routing, as a basic anti-tampering measure.
